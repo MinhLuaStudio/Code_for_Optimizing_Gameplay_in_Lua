@@ -1,0 +1,145 @@
+local OptimizationConfig = {
+    ClearFog = true,
+    FullBright = true,
+    UltraSmoothPlastic = true,
+    RemoveEffects = true,
+    AutoBoost = true,
+    GarbageInterval = 5,
+    StripTextures = true,
+    OptimizeLights = true
+}
+
+local Lighting = game:GetService("Lighting")
+local Terrain = workspace:FindFirstChildOfClass("Terrain")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local Workspace = game:GetService("Workspace")
+local MaterialService = game:GetService("MaterialService")
+
+if settings then
+    pcall(function()
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+        settings().Physics.PhysicsEnvironmentalThrottle = Enum.EnviromentalPhysicsThrottle.Heavy
+        settings().Rendering.MeshPartDetailLevel = Enum.MeshPartDetailLevel.DistanceBased
+        settings().Physics.AllowSleep = true
+        settings().Physics.GjkMargin = 0.05
+    end)
+end
+
+pcall(function()
+    Workspace.GlobalWind = Vector3.new(0, 0, 0)
+    if MaterialService then
+        MaterialService.Use2022Materials = false
+    end
+end)
+
+if SoundService then
+    pcall(function()
+        SoundService.AmbientReverb = Enum.ReverbType.NoReverb
+        SoundService.DistanceFactor = 10
+        SoundService.DopplerScale = 0
+    end)
+end
+
+local function ApplyLightingSettings()
+    if OptimizationConfig.FullBright then
+        Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+        Lighting.OutdoorAmbient = Color3.fromRGB(255, 255, 255)
+        Lighting.GlobalShadows = false
+        Lighting.ClockTime = 14
+        Lighting.ShadowSoftness = 0
+    end
+    if OptimizationConfig.ClearFog then
+        Lighting.FogEnd = 999999
+        Lighting.FogStart = 999999
+        pcall(function() Lighting.Atmosphere:Destroy() end)
+    end
+    for _, effect in pairs(Lighting:GetChildren()) do
+        if effect:IsA("BloomEffect") or effect:IsA("BlurEffect") or effect:IsA("ColorCorrectionEffect") or effect:IsA("DepthOfFieldEffect") or effect:IsA("SunRaysEffect") or effect:IsA("Clouds") or effect:IsA("Sky") then
+            if effect:IsA("Sky") then
+                pcall(function()
+                    effect.SkyboxBk = ""
+                    effect.SkyboxDn = ""
+                    effect.SkyboxFt = ""
+                    effect.SkyboxLf = ""
+                    effect.SkyboxRt = ""
+                    effect.SkyboxUp = ""
+                end)
+            else
+                effect.Enabled = false
+            end
+        end
+    end
+end
+ApplyLightingSettings()
+Lighting.Changed:Connect(ApplyLightingSettings)
+
+local function OptimizeObject(object)
+    if OptimizationConfig.UltraSmoothPlastic then
+        if object:IsA("Part") or object:IsA("MeshPart") or object:IsA("UnionOperation") or object:IsA("CornerWedgePart") or object:IsA("WedgePart") or object:IsA("TrussPart") then
+            object.Material = Enum.Material.SmoothPlastic
+            object.CastShadow = false
+            object.Reflectance = 0
+        end
+    end
+    if OptimizationConfig.StripTextures then
+        if object:IsA("Decal") or object:IsA("Texture") then
+            object:Destroy()
+        elseif object:IsA("MeshPart") then
+            object.TextureID = ""
+        elseif object:IsA("SpecialMesh") then
+            object.TextureId = ""
+        end
+    end
+    if OptimizationConfig.RemoveEffects then
+        if object:IsA("ParticleEmitter") or object:IsA("Smoke") or object:IsA("Fire") or object:IsA("Sparkles") or object:IsA("Trail") or object:IsA("Beam") or object:IsA("Explosion") or object:IsA("ForceField") then
+            object.Enabled = false
+        elseif object:IsA("Shirt") or object:IsA("Pants") or object:IsA("ShirtGraphic") or object:IsA("Clothing") then
+            pcall(function() object:Destroy() end)
+        end
+    end
+    if OptimizationConfig.OptimizeLights then
+        if object:IsA("PointLight") or object:IsA("SpotLight") or object:IsA("SurfaceLight") then
+            object.Shadows = false
+        end
+    end
+    if object:IsA("Model") then
+        pcall(function()
+            object.LevelOfDetail = Enum.ModelLevelOfDetail.Low
+        end)
+    end
+    if object:IsA("Highlight") or object:IsA("SelectionBox") or object:IsA("SelectionHighlight") then
+        pcall(function() object:Destroy() end)
+    end
+end
+
+for _, object in pairs(game:GetDescendants()) do
+    OptimizeObject(object)
+end
+
+if OptimizationConfig.AutoBoost then
+    game.DescendantAdded:Connect(function(object)
+        OptimizeObject(object)
+    end)
+end
+
+if Terrain then
+    Terrain.WaterWaveSize = 0
+    Terrain.WaterWaveSpeed = 0
+    Terrain.WaterReflectance = 0
+    Terrain.WaterTransparency = 0
+    pcall(function() Terrain.Decoration = false end)
+end
+
+task.spawn(function()
+    while true do
+        task.wait(OptimizationConfig.GarbageInterval)
+        collectgarbage("collect")
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    pcall(function()
+        setfpscap(360)
+    end)
+end)
